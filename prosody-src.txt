@@ -1,0 +1,118 @@
+# 문장마다 강세·억양 표시 (data.js 순서와 같음). 이 파일을 고친 뒤: node tools/build-prosody.mjs <cmudict 경로>
+# 단어 앞 * = 강하게(강세)   ! = 가장 강하게(문장의 중심)   표시 없음 = 약하고 빠르게
+# 단어 뒤 ^ = 여기서 한 번 올렸다가 이어 감(선택 의문문 등)
+# 줄 끝 |F = 끝을 내림 ↘   |R = 끝을 올림 ↗
+I'll be *there in *30 !minutes.|F
+*Nice to !meet you.|F
+Can I *get a !coffee, please?|R
+Could you *show me the !window?|R
+*How was your !weekend?|F
+May I *ask who's !calling?|R
+*Where is the *nearest *subway !station?|F
+It will *take *about *two !hours.|F
+How !much is this?|F
+*Thank you for !waiting.|F
+I'd *like to *check !in, please.|F
+I *have a !headache.|F
+Please *don't *touch it for an !hour.|F
+That *sounds !great!|F
+Could we *have the !bill, please?|R
+I'll *call you *back !later.|F
+Is it !far from here?|R
+The *total *comes to *150,000 !won.|F
+!Sorry, I *don't !understand.|F
+Do you *have this in a *larger !size?|R
+What *time does the *bus !leave?|F
+Is there a *parking *space !nearby?|R
+*Take your !time.|F
+Is there a !pharmacy around here?|R
+Could you *say that !again?|R
+Please *call us if you *have any !problems.|F
+This is !delicious.|F
+Can you *hear me !now?|R
+*Where can I *buy a !ticket?|F
+Let me *measure the *window !first.|F
+I'm on my !way.|F
+Can I *pay by !card?|R
+*No !problem.|F
+*Turn *left at the !corner.|F
+Could you *move this *sofa a !little?|R
+I *feel !dizzy.|F
+*Not too !spicy, please.|F
+*What do you *do for a !living?|F
+Please *send me a !text message.|F
+The *installation is !finished.|F
+Is *breakfast !included?|R
+!Excuse me.|F
+I'm *just !looking.|F
+*Which !color would you like?|F
+*Long *time *no !see!|F
+Can you *show me on the !map?|R
+I'd *like to *make an !appointment.|F
+For !here^ or to !go?|F
+Please *check if you !like it.|F
+!Sorry, I *missed your !call.|F
+I'm a *little !tired today.|F
+Could you *take a !picture for us?|R
+Can I *get a !refund?|R
+Is there an *outlet near the !TV?|R
+*Have a *nice !day!|F
+How *long does it *take to !walk there?|F
+How *often should I !take this?|F
+Can I *see the !menu?|R
+Let's *get !together *sometime.|F
+We *need to *drill a *few !holes.|F
+*What's a *good !time to call?|F
+My *luggage is !missing.|F
+Is this on !sale?|R
+I'm !sorry I'm !late.|F
+The *wall is *too !weak for this TV.|F
+!Congratulations!|F
+I *think I'm !lost.|F
+I *hurt my !back.|F
+I'm !full.|F
+Do you *want the *old *screen !removed?|R
+The *line is !busy.|F
+How do I *get to the !airport?|F
+Could you *wrap it as a !gift?|R
+It's *up to !you.|F
+Can you !help me?|R
+I'll *clean *up before I !leave.|F
+I'm *allergic to !peanuts.|F
+Go *straight for *two !blocks.|F
+Can I *have some !water?|R
+*Don't !worry about it.|F
+Can I *leave a !message?|R
+*What *time *works !best for you?|F
+Is there !Wi-Fi here?|R
+*Where is the !fitting room?|F
+I'll be *right !back.|F
+Do I *need a !prescription?|R
+*What do you !think?|F
+This *part is *out of !stock.|F
+Is this the *right *way to the !station?|R
+Could I *get this to !go?|R
+Let me !check^ and *get !back to you.|F
+I'd *like a !window seat.|F
+I'm *looking !forward to it.|F
+Please *keep *children !away^ while we !work.|F
+Can you *give me a !discount?|R
+*See you !tomorrow.|F
+I've *had a *fever since !yesterday.|F
+*Thanks for your !help.|F
+*Thank you for !choosing us.|F
+*Where is the !restroom?|F
+Could you *call a !taxi for me?|R
+The *screen *fits !perfectly.|F
+*Same !here.|F
+A *table for !two, please.|F
+Could you *speak *more !slowly?|R
+*What's your !address?|F
+I'm *afraid I !can't *make it.|F
+*Where can I *find the !elevator?|F
+Is this *seat !taken?|R
+I *need a !receipt, please.|F
+How *long have you *lived !here?|F
+Please !sign here.|F
+Can I *try this !on?|R
+*Get *well !soon.|F

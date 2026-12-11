@@ -1,5 +1,5 @@
 // 하루 영어 한 문장 — 하루에 새 문장 하나, 듣기·따라 말하기·퀴즈. 기록은 이 폰(localStorage)에만 저장.
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const KEY = 'eng1-state';
 const N = SENTENCES.length;
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,15 +40,119 @@ function chooseVoice() {
   if (!voices.length) return null;
   return voices.find((v) => v.name === S.voice) || voices.find((v) => /en[-_]US/i.test(v.lang) && /google/i.test(v.name)) || voices.find((v) => /en[-_]US/i.test(v.lang)) || voices[0];
 }
-function speak(text, rate, times = 1) {
+function speak(text, rate, times = 1, onWord) {
   if (!window.speechSynthesis) { toast('이 브라우저는 소리 읽기를 지원하지 않아요'); return; }
   speechSynthesis.cancel();
   const v = chooseVoice();
+  const starts = []; text.replace(/\S+/g, (m, at) => { starts.push(at); return m; });
   for (let i = 0; i < times; i++) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = v ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = rate || S.rate;
+    if (onWord) {
+      u.onboundary = (e) => { if (e.name && e.name !== 'word') return; let k = 0; starts.forEach((st, j) => { if (st <= e.charIndex) k = j; }); onWord(k); };
+      u.onend = () => { if (i === times - 1) onWord(-1); };
+    }
     speechSynthesis.speak(u);
   }
+}
+
+// ── 강세·억양 표시 ──
+const PRO = window.PROSODY || [];
+const toneKind = (idx) => {
+  const p = PRO[idx], en = SENTENCES[idx][0];
+  if (!p) return '';
+  if (p.w.some((w) => w[4])) return '둘 중 고르거나 말이 이어질 때: 앞에서 한 번 올리고, 끝은 내려요.';
+  if (p.t === 'R') return '예/아니오로 답하는 질문(부탁 포함)은 끝을 올려요.';
+  if (/\?$/.test(en)) return 'What·Where·How 같은 의문사 질문은 끝을 내려요.';
+  return '보통 말(평서문)·인사·부탁은 끝을 내려요.';
+};
+function proHTML(idx, cls = 'en') {
+  const p = PRO[idx];
+  if (!p) return `<div class="${cls}">${esc(SENTENCES[idx][0])}</div>`;
+  const last = p.w.length - 1;
+  const words = p.w.map(([w, lv, n, prim, rise], i) => {
+    const dots = lv && n > 1 ? `<i class="dots">${Array.from({ length: n }, (_, k) => (k === prim ? '●' : '○')).join('')}</i>` : '';
+    const after = rise ? '<b class="mid" title="여기서 올려요">↗</b>' : i === last ? `<b class="tone t${p.t}" title="${p.t === 'F' ? '끝을 내려요' : '끝을 올려요'}">${p.t === 'F' ? '↘' : '↗'}</b>` : '';
+    return `<span class="pw l${lv}" data-wi="${i}" title="눌러서 듣기"><span class="wt">${esc(w)}${after}</span>${dots}</span>`;
+  }).join(' ');
+  return `<div class="${cls} pro">${words}</div>`;
+}
+function bindWords(scope) {
+  scope.querySelectorAll('.pw').forEach((el) => (el.onclick = () => speak(el.querySelector('.wt').firstChild.textContent.replace(/[^A-Za-z0-9'’,-]/g, '').replace(/,$/, ''), 0.7)));
+}
+const lightWord = (k) => { document.querySelectorAll('.sentence .pw').forEach((el) => el.classList.toggle('now', +el.dataset.wi === k)); };
+
+// ── 억양·강세 검사(내 목소리 녹음 → 폰 안에서 계산) ──
+async function recordVoice(onLevel, stopBtn) {
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+  const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC();
+  if (ac.state === 'suspended') await ac.resume();
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(2048, 1, 1), mute = ac.createGain();
+  mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(ac.destination);
+  const chunks = []; let started = false, quiet = 0, total = 0, noise = null, done = false;
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (done) return; done = true;
+      proc.onaudioprocess = null; stream.getTracks().forEach((t) => t.stop());
+      const n = chunks.reduce((s, c) => s + c.length, 0), all = new Float32Array(n); let o = 0; chunks.forEach((c) => { all.set(c, o); o += c.length; });
+      const sr = ac.sampleRate; ac.close(); resolve({ samples: all, sr, started });
+    };
+    stopBtn.onclick = finish;
+    proc.onaudioprocess = (e) => {
+      const x = e.inputBuffer.getChannelData(0); chunks.push(new Float32Array(x));
+      const dt = x.length / ac.sampleRate; total += dt;
+      let q = 0; for (let i = 0; i < x.length; i++) q += x[i] * x[i];
+      const db = 10 * Math.log10(q / x.length + 1e-12);
+      if (total < 0.3) noise = noise == null ? db : Math.min(noise, db);
+      const thr = Math.max((noise == null ? -70 : noise) + 15, -55);
+      if (total >= 0.3 && db > thr) { started = true; quiet = 0; } else if (started) quiet += dt;
+      onLevel(Math.max(0, Math.min(1, (db + 70) / 55)), started);
+      if ((started && quiet > 1.1) || total > 8) finish();
+    };
+  });
+}
+function graphSVG(r) {
+  const W = 330, H = 130, top = 22, bot = 104, y = (st) => bot - ((Math.max(-8, Math.min(8, st)) + 8) / 16) * (bot - top), x = (p) => 8 + p * (W - 30);
+  const lv = r.graph.level.map(([p, d]) => `<rect x="${x(p).toFixed(1)}" y="${(H - 4 - Math.max(0, Math.min(40, d)) * 0.5).toFixed(1)}" width="2.2" height="${(Math.max(0, Math.min(40, d)) * 0.5).toFixed(1)}" fill="#cbd5e1"/>`).join('');
+  const bands = r.graph.want.map((w) => `<rect x="${(x(w.pos) - 9).toFixed(1)}" y="${top - 4}" width="18" height="${bot - top + 4}" rx="4" fill="${w.hit ? '#dcfce7' : '#ffedd5'}"/><text x="${x(w.pos).toFixed(1)}" y="12" font-size="10" text-anchor="middle" fill="${w.hit ? '#15803d' : '#c2410c'}" font-weight="${w.str === 2 ? 800 : 600}">${esc(w.word.replace(/[^A-Za-z0-9'’-]/g, '').slice(0, 8))}</text>`).join('');
+  let path = '', pen = false;
+  r.graph.pitch.forEach((pt) => { if (!pt) { pen = false; return; } path += (pen ? 'L' : 'M') + x(pt[0]).toFixed(1) + ',' + y(pt[1]).toFixed(1); pen = true; });
+  const arrow = r.tone.want === 'F' ? `<path d="M${W - 18},${top + 6} L${W - 6},${bot - 10}" stroke="#94a3b8" stroke-width="2" marker-end="url(#ah)"/>` : `<path d="M${W - 18},${bot - 6} L${W - 6},${top + 10}" stroke="#94a3b8" stroke-width="2" marker-end="url(#ah)"/>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="pgraph" role="img" aria-label="내 목소리 높낮이 그래프"><defs><marker id="ah" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#94a3b8"/></marker></defs>${bands}${lv}<path d="${path}" fill="none" stroke="#1e3a8a" stroke-width="2.4" stroke-linejoin="round"/>${arrow}</svg>`;
+}
+async function checkProsody(idx, out) {
+  const p = PRO[idx];
+  if (!p || !window.ProsodyCheck) { out.innerHTML = '<div class="note">이 문장은 아직 검사할 수 없어요.</div>'; return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { out.innerHTML = '<div class="note">이 브라우저는 녹음을 지원하지 않아요. 폰 <b>크롬</b>에서 열어 주세요.</div>'; return; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  out.innerHTML = `<div class="listening rec">🎙 녹음 중… 굵은 단어는 크고 길게, 끝은 ${p.t === 'F' ? '↘ 내리며' : '↗ 올리며'} 읽어 주세요<div class="lvl"><i></i></div><button class="btn small" id="recStop">■ 다 읽었어요</button></div>`;
+  const bar = out.querySelector('.lvl i');
+  let rec;
+  try { rec = await recordVoice((v) => { bar.style.width = Math.round(v * 100) + '%'; }, out.querySelector('#recStop')); }
+  catch (e) { out.innerHTML = `<div class="note">${/NotAllowed|Permission/i.test(e.name) ? '마이크 사용을 허용해 주세요 (주소창 왼쪽 자물쇠 → 마이크).' : '마이크를 열지 못했어요.'}</div>`; return; }
+  out.innerHTML = '<div class="listening">🔎 높낮이와 강세를 재는 중…</div>';
+  await new Promise((r) => setTimeout(r, 30));
+  const r = rec.started ? ProsodyCheck.analyze(rec.samples, rec.sr, p) : { ok: false, why: 'short' };
+  if (!r.ok) { out.innerHTML = `<div class="note">${r.why === 'novoice' ? '목소리 높낮이를 잡지 못했어요. 조용한 곳에서 조금 더 크게 읽어 주세요.' : '소리가 너무 짧거나 작았어요. 버튼을 누르고 문장을 끝까지 읽어 주세요.'}</div>`; return; }
+  const want = r.tone.want === 'F' ? '↘ 내림' : '↗ 올림';
+  const got = r.tone.got === 'F' ? '↘ 내림' : r.tone.got === 'R' ? '↗ 올림' : '→ 거의 평평';
+  const toneOk = r.tone.got === r.tone.want;
+  const toneMsg = toneOk ? '좋아요!' : r.tone.got === 'flat' ? `끝을 더 분명히 ${r.tone.want === 'F' ? '내려' : '올려'} 보세요.` : `반대로 했어요. 끝을 ${r.tone.want === 'F' ? '내려' : '올려'} 보세요.`;
+  const chips = r.words.filter((w) => w.lv > 0).map((w) => `<span class="chip ${w.hit ? 'ok' : 'miss'} ${w.lv === 2 ? 'main' : ''}">${w.hit ? '✓' : '✗'} ${esc(w.word.replace(/[^A-Za-z0-9'’-]/g, ''))}</span>`).join('');
+  const tips = [];
+  if (r.stress.flat) tips.push('강한 단어와 약한 단어 차이가 작아요. <b>굵은 단어</b>는 더 크고·길고·높게, 흐린 단어는 짧고 약하게 읽어 보세요.');
+  else if (!r.stress.nucleusOk) tips.push('<u>밑줄 친 단어</u>를 문장에서 가장 세게 읽어 보세요.');
+  if (r.stress.matched < r.stress.want && !r.stress.flat) tips.push('✗ 표시 단어에 힘을 더 주세요.');
+  const msg = r.score >= 85 ? '🎉 원어민 리듬에 가까워요!' : r.score >= 60 ? '👍 좋아요. 아래만 고쳐 보세요.' : '🙂 듣기를 한 번 더 듣고 리듬을 따라 해 보세요.';
+  out.innerHTML = `<div class="said prores">
+    <div class="row between"><div class="score">${r.score}점</div><div>${msg}</div></div>
+    <div class="pline"><b>억양</b> 해야 할 것 ${want} · 내 목소리 ${got} <span class="${toneOk ? 'okc' : 'missc'}">${toneOk ? '✓' : '✗'}</span> <span class="muted">${toneMsg}</span></div>
+    <div class="pline"><b>강세</b> 강하게 읽을 곳 ${r.stress.want}곳 중 <b>${r.stress.matched}</b>곳 잡힘${r.stress.nucleusOk ? ' · 가장 강한 곳 ✓' : ''}</div>
+    <div class="chips2">${chips}</div>
+    ${tips.length ? `<div class="tips">${tips.map((t) => `<div>💡 ${t}</div>`).join('')}</div>` : ''}
+    ${graphSVG(r)}
+    <div class="muted small">파란 선 = 내 목소리 높낮이 · 칸 = 강하게 읽을 곳(초록 잡힘/주황 놓침) · 회색 막대 = 소리 크기<br>기계 판정이라 대략적이에요. 조용한 곳에서 폰을 입에서 한 뼘 떨어뜨려 주세요. 녹음은 폰 밖으로 보내지 않아요.</div>
+  </div>`;
 }
 
 // ── 따라 말하기(크롬) ──
@@ -100,15 +204,20 @@ function renderToday() {
     <div class="card sentence">
       <div class="row between"><span class="badge c-${cat}">${esc(CATS[cat])}</span>
         <span class="muted small">${S.cur + 1}번째 문장${isLatest && S.lastDay === t ? ' · 오늘' : ''}</span></div>
-      <div class="en">${esc(en)}</div>
+      ${proHTML(idx)}
       <div class="ko">${esc(ko)}</div>
+      ${PRO[idx] ? `<div class="legend"><span><b>굵게</b>=강하게</span><span><u>밑줄</u>=가장 강하게</span><span><span class="l0x">흐리게</span>=약하고 빠르게</span><span><span class="dotx">●○</span>=단어 안 강한 음절</span></div>
+      <div class="tonehint">🎵 ${esc(toneKind(idx))} <span class="muted">단어를 누르면 그 단어만 들려요.</span></div>` : ''}
       <div class="when">💡 ${esc(when)}</div>
       <div class="btns3">
         <button class="btn primary" data-act="say">🔊 듣기</button>
         <button class="btn" data-act="slow">🐢 천천히</button>
         <button class="btn" data-act="three">🔁 3번</button>
       </div>
-      <button class="btn mic block" data-act="mic">🎤 따라 말하기</button>
+      <div class="btns2">
+        <button class="btn mic" data-act="mic">🎤 따라 말하기<small>단어 맞나</small></button>
+        <button class="btn mic pro" data-act="pro">🎵 억양·강세 검사<small>리듬 맞나</small></button>
+      </div>
       <div id="micOut"></div>
       ${wl ? `<div class="words"><div class="wt">단어</div><ul>${wl}</ul></div>` : ''}
       <div class="row between nav">
@@ -123,10 +232,11 @@ function renderToday() {
          <div class="muted small center">듣기 → 따라 말하기 → 퀴즈까지 하면 더 오래 기억나요</div>`}
   `;
   const act = (a) => {
-    if (a === 'say') speak(en);
-    else if (a === 'slow') speak(en, 0.6);
-    else if (a === 'three') speak(en, null, 3);
+    if (a === 'say') speak(en, null, 1, lightWord);
+    else if (a === 'slow') speak(en, 0.6, 1, lightWord);
+    else if (a === 'three') speak(en, null, 3, lightWord);
     else if (a === 'mic') { if (window.speechSynthesis) speechSynthesis.cancel(); listen(en, $('#micOut')); }
+    else if (a === 'pro') checkProsody(idx, $('#micOut'));
     else if (a === 'prev') { S.cur--; save(); render(); }
     else if (a === 'next') { S.cur++; save(); render(); }
     else if (a === 'star') { S.stars = star ? S.stars.filter((x) => x !== idx) : S.stars.concat(idx); save(); render(); }
@@ -134,6 +244,7 @@ function renderToday() {
     else if (a === 'more') { oneMore(); toast('새 문장을 열었어요'); }
   };
   view().querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => act(b.dataset.act)));
+  bindWords(view());
 }
 
 // ── 퀴즈 ──
@@ -147,9 +258,23 @@ function makeQuestion(idx) {
   const others = shuffle([...Array(N).keys()].filter((i) => i !== idx));
   const types = ['ko', 'en', 'blank'];
   if (window.speechSynthesis) types.push('listen');
+  if (PRO[idx]) types.push('tone', 'stress');
   let type = pick(types);
   const kw = keyWords(en);
   if (type === 'blank' && !kw.length) type = 'ko';
+  const pw = PRO[idx] ? PRO[idx].w : [];
+  const cw = (w) => w.replace(/^[^A-Za-z0-9'’]+|[^A-Za-z0-9'’]+$/g, '');
+  if (type === 'stress' && new Set(pw.map((w) => cw(w[0]).toLowerCase())).size < 3) type = 'tone';
+  if (type === 'tone') {
+    const r = '↗ 끝을 올려요', f = '↘ 끝을 내려요';
+    return { idx, type, ask: en, answer: PRO[idx].t === 'R' ? r : f, opts: [r, f] };
+  }
+  if (type === 'stress') {
+    const mains = pw.filter((w) => w[1] === 2);
+    const ans = cw(mains[mains.length - 1][0]);
+    const pool = shuffle([...new Set(pw.filter((w) => w[1] < 2).map((w) => cw(w[0])))].filter((w) => w && w.toLowerCase() !== ans.toLowerCase())).slice(0, 3);
+    return { idx, type, ask: en, answer: ans, opts: shuffle([ans, ...pool]) };
+  }
   if (type === 'blank') {
     const ans = pick(kw);
     const pool = shuffle([...new Set(others.flatMap((i) => keyWords(SENTENCES[i][0])))].filter((w) => w.toLowerCase() !== ans.toLowerCase())).slice(0, 3);
@@ -176,7 +301,7 @@ function renderQuiz() {
     const wrongN = Object.values(S.wrong).filter((v) => v > 0).length;
     view().innerHTML = `
       <div class="card"><h2>🧩 퀴즈</h2>
-        <p class="muted">지금까지 배운 문장에서 5문제를 냅니다. 뜻 고르기 · 영어 고르기 · 빈칸 채우기 · 듣고 고르기가 섞여 나와요.</p>
+        <p class="muted">지금까지 배운 문장에서 5문제를 냅니다. 뜻 고르기 · 영어 고르기 · 빈칸 채우기 · 듣고 고르기 · 🎵 억양(끝 올림/내림) · 🎵 강세(가장 강한 단어)가 섞여 나와요.</p>
         <button class="btn primary big block" data-q="all">퀴즈 시작 (배운 문장 ${learned().length}개)</button>
         <button class="btn block" data-q="wrong" style="margin-top:10px" ${wrongN ? '' : 'disabled'}>❌ 틀린 문장만 다시 (${wrongN}개)</button>
       </div>`;
@@ -197,17 +322,19 @@ function renderQuiz() {
     return;
   }
   const q = Q.cur;
-  const title = { ko: '이 문장의 뜻은?', en: '영어로 맞는 문장은?', blank: '빈칸에 들어갈 단어는?', listen: '들리는 문장을 고르세요' }[q.type];
+  const title = { ko: '이 문장의 뜻은?', en: '영어로 맞는 문장은?', blank: '빈칸에 들어갈 단어는?', listen: '들리는 문장을 고르세요', tone: '🎵 이 문장 끝은 올려 읽을까요, 내려 읽을까요?', stress: '🎵 이 문장에서 가장 강하게 읽는 단어는?' }[q.type];
   view().innerHTML = `
     <div class="card">
       <div class="row between"><b>${Q.i + 1} / ${Q.list.length}</b><span class="muted small">맞힌 문제 ${Q.right}</span></div>
       <div class="qtitle">${title}</div>
       ${q.type === 'listen' ? `<button class="btn primary big block" id="play">🔊 다시 듣기</button>` : `<div class="qask ${q.type === 'en' ? 'ko' : 'en'}">${esc(q.ask)}</div>`}
+      ${q.type === 'tone' || q.type === 'stress' ? '<button class="btn small" id="play2">🔊 들어 보고 고르기</button>' : ''}
       ${q.type === 'blank' ? `<div class="muted">뜻: ${esc(q.sub)}</div>` : ''}
       <div class="opts">${q.opts.map((o, i) => `<button class="opt ${q.type === 'ko' ? 'kofont' : ''}" data-i="${i}">${esc(o)}</button>`).join('')}</div>
       <div id="qres"></div>
     </div>`;
   if (q.type === 'listen') { $('#play').onclick = () => speak(SENTENCES[q.idx][0]); setTimeout(() => speak(SENTENCES[q.idx][0]), 250); }
+  if ($('#play2')) $('#play2').onclick = () => speak(SENTENCES[q.idx][0]);
   view().querySelectorAll('.opt').forEach((b) => (b.onclick = () => answer(b)));
 }
 
@@ -222,9 +349,10 @@ function answer(btn) {
   save();
   const [en, ko] = SENTENCES[q.idx];
   $('#qres').innerHTML = `<div class="qfeed ${ok ? 'good' : 'bad'}">${ok ? '⭕ 정답!' : '❌ 아쉬워요'}</div>
-    <div class="answerbox"><div class="en small-en">${esc(en)}</div><div>${esc(ko)}</div></div>
+    <div class="answerbox">${proHTML(q.idx, 'small-en')}<div>${esc(ko)}</div>${q.type === 'tone' ? `<div class="muted small">${esc(toneKind(q.idx))}</div>` : ''}</div>
     <div class="row gap"><button class="btn" id="hear">🔊 듣기</button><button class="btn primary grow" id="nextq">${Q.i + 1 < Q.list.length ? '다음 문제 ▶' : '결과 보기'}</button></div>`;
   $('#hear').onclick = () => speak(en);
+  bindWords($('#qres'));
   $('#nextq').onclick = () => { Q.i++; Q.answered = false; if (Q.i < Q.list.length) Q.cur = makeQuestion(Q.list[Q.i]); renderQuiz(); };
 }
 
