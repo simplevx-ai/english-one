@@ -1,5 +1,5 @@
 // 하루 영어 한 문장 — 하루에 새 문장 하나, 듣기·따라 말하기·퀴즈. 기록은 이 폰(localStorage)에만 저장.
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const KEY = 'eng1-state';
 const N = SENTENCES.length;
 const $ = (s, r = document) => r.querySelector(s);
@@ -40,14 +40,38 @@ function chooseVoice() {
   if (!voices.length) return null;
   return voices.find((v) => v.name === S.voice) || voices.find((v) => /en[-_]US/i.test(v.lang) && /google/i.test(v.name)) || voices.find((v) => /en[-_]US/i.test(v.lang)) || voices[0];
 }
-function speak(text, rate, times = 1, onWord) {
+// 숫자를 영어 낱말로 (30 → thirty) — 읽기·채점 모두 영어로
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+function numWords(n) {
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? ' ' + ONES[n % 10] : '');
+  if (n < 1000) return ONES[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + numWords(n % 100) : '');
+  for (const [v, w] of [[1e9, 'billion'], [1e6, 'million'], [1e3, 'thousand']]) if (n >= v) return numWords(Math.floor(n / v)) + ' ' + w + (n % v ? ' ' + numWords(n % v) : '');
+  return String(n);
+}
+const spellNums = (t) => String(t).replace(/\d[\d,]*/g, (m) => { const n = +m.replace(/,/g, ''); return Number.isFinite(n) && n < 1e12 ? numWords(n) : m; });
+// 영어 목소리가 늦게 잡히는 폰(안드로이드)이 있어 잠깐 기다린다. 기다리지 않으면 한국어 목소리로 읽힌다.
+let voiceWarned = false;
+function waitVoices(ms = 1500) {
+  if (voices.length || !window.speechSynthesis) return Promise.resolve();
+  return new Promise((res) => {
+    const t0 = Date.now();
+    const tick = () => { loadVoices(); if (voices.length || Date.now() - t0 > ms) res(); else setTimeout(tick, 100); };
+    tick();
+  });
+}
+async function speak(text, rate, times = 1, onWord) {
   if (!window.speechSynthesis) { toast('이 브라우저는 소리 읽기를 지원하지 않아요'); return; }
   speechSynthesis.cancel();
+  await waitVoices();
+  if (!voices.length && !voiceWarned) { voiceWarned = true; toast('영어 목소리가 없어요. 폰 설정 → 텍스트 음성 변환에서 영어를 설치해 주세요'); }
+  text = spellNums(text);
   const v = chooseVoice();
   const starts = []; text.replace(/\S+/g, (m, at) => { starts.push(at); return m; });
   for (let i = 0; i < times; i++) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = v ? v.lang : 'en-US'; if (v) u.voice = v; u.rate = rate || S.rate;
+    u.lang = v ? v.lang.replace('_', '-') : 'en-US'; if (v) u.voice = v; u.rate = rate || S.rate;
     if (onWord) {
       u.onboundary = (e) => { if (e.name && e.name !== 'word') return; let k = 0; starts.forEach((st, j) => { if (st <= e.charIndex) k = j; }); onWord(k); };
       u.onend = () => { if (i === times - 1) onWord(-1); };
@@ -157,11 +181,24 @@ async function checkProsody(idx, out) {
 
 // ── 따라 말하기(크롬) ──
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const norm = (t) => String(t).toLowerCase().replace(/[’‘]/g, "'").replace(/,(?=\d)/g, '').replace(/[^a-z0-9' ]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+// 채점: 화면 단어 하나하나가 들린 말에 있는지. 숫자(30↔thirty)·줄임말(I'll↔I will)·Wi-Fi↔wifi·T.V.↔TV 를 같게 본다.
+const CONTR = { "i'll": 'i will', "i'm": 'i am', "i'd": 'i would', "i've": 'i have', "it's": 'it is', "let's": 'let us', "what's": 'what is', "who's": 'who is', "don't": 'do not', "can't": 'can not', cannot: 'can not', "that's": 'that is', "you're": 'you are', "we're": 'we are', "won't": 'will not', "isn't": 'is not' };
+const canon = (w) => w.toLowerCase().replace(/[’‘]/g, "'").replace(/[.\-]/g, '').replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
+const expand = (w) => (CONTR[w] || w).split(' ');
+function saidTokens(t) {
+  return spellNums(String(t)).split(/\s+/).map(canon).filter(Boolean).flatMap(expand);
+}
 function scoreSpeech(target, said) {
-  const want = norm(target), got = norm(said).slice();
-  const hit = want.map((w) => { const k = got.indexOf(w); if (k >= 0) { got.splice(k, 1); return true; } return false; });
-  return { hit, pct: Math.round((hit.filter(Boolean).length / want.length) * 100) };
+  const got = saidTokens(said);
+  const hit = target.split(/\s+/).map((w) => {
+    const need = expand(canon(spellNums(w))).join(' ').split(' ').filter(Boolean);
+    if (!need.length) return true;
+    const pos = []; const used = new Set();
+    for (const n of need) { const k = got.findIndex((g, i) => g === n && !used.has(i)); if (k < 0) return false; used.add(k); pos.push(k); }
+    pos.sort((a, b) => b - a).forEach((k) => got.splice(k, 1));
+    return true;
+  });
+  return { hit, pct: Math.round((hit.filter(Boolean).length / hit.length) * 100) };
 }
 function listen(target, out) {
   if (!SR) { out.innerHTML = '<div class="note">이 브라우저는 따라 말하기를 지원하지 않아요. 폰 <b>크롬</b>에서 열어 주세요.</div>'; return; }

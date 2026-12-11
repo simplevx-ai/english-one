@@ -2,7 +2,7 @@
 # 단어 앞 * = 강하게(강세)   ! = 가장 강하게(문장의 중심)   표시 없음 = 약하고 빠르게
 # 단어 뒤 ^ = 여기서 한 번 올렸다가 이어 감(선택 의문문 등)
 # 줄 끝 |F = 끝을 내림 ↘   |R = 끝을 올림 ↗
-I'll be *there in *30 !minutes.|F
+I'll be *there in *thirty !minutes.|F
 *Nice to !meet you.|F
 Can I *get a !coffee, please?|R
 Could you *show me the !window?|R
@@ -19,7 +19,7 @@ That *sounds !great!|F
 Could we *have the !bill, please?|R
 I'll *call you *back !later.|F
 Is it !far from here?|R
-The *total *comes to *150,000 !won.|F
+The *total *comes to one *hundred *fifty !thousand won.|F
 !Sorry, I *don't !understand.|F
 Do you *have this in a *larger !size?|R
 What *time does the *bus !leave?|F

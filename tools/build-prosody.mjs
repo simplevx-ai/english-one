@@ -17,7 +17,7 @@ for (const l of fs.readFileSync(dictPath, 'utf8').split('\n')) {
   CMU.set(m[1], m[3].split(' ').filter((p) => /\d$/.test(p)).map((p) => +p.slice(-1)));
 }
 // 사전과 다르게 쓰는 것(미국 영어 문장 강세 기준)
-const OVER = { tv: [0, 1], '30': [1, 0], '150,000': [1, 1, 0, 1, 0, 1, 0], refund: [1, 0], discount: [1, 0], nearby: [0, 1], hour: [1], hours: [1], 'wi-fi': [1, 0], "who's": [1], "i'll": [1], "i'd": [1], "i'm": [1], "it's": [1], "let's": [1], "what's": [1], "don't": [1], "can't": [1], "i've": [1] };
+const OVER = { tv: [0, 1], refund: [1, 0], discount: [1, 0], nearby: [0, 1], hour: [1], hours: [1], 'wi-fi': [1, 0], "who's": [1], "i'll": [1], "i'd": [1], "i'm": [1], "it's": [1], "let's": [1], "what's": [1], "don't": [1], "can't": [1], "i've": [1] };
 const key = (w) => w.toLowerCase().replace(/[’]/g, "'").replace(/^[^a-z0-9']+|[^a-z0-9']+$/g, '');
 const guess = (w) => Math.max(1, (w.replace(/e$/, '').match(/[aeiouy]+/g) || []).length);
 const out = []; const review = new Map(); const missing = new Set();

@@ -1,5 +1,5 @@
 // 앱 화면 파일을 폰에 저장해 인터넷 없이도 열리게 한다. (공부 기록은 localStorage에 따로 있음)
-const CACHE = 'english-one-v1.1.0';
+const CACHE = 'english-one-v1.1.1';
 const FILES = ['./', 'index.html', 'updater.js', 'style.css', 'data.js', 'prosody.js', 'check.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 
 self.addEventListener('install', (e) => {

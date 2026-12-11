@@ -2,7 +2,7 @@
 // 분류: basic 기본 · work 현장·손님 · phone 전화 · food 식당 · shop 쇼핑 · travel 여행 · way 길 묻기 · health 병원·약국 · talk 일상 대화
 window.CATS = { basic: '기본', work: '현장·손님', phone: '전화', food: '식당·카페', shop: '쇼핑', travel: '여행', way: '길 묻기', health: '병원·약국', talk: '일상 대화' };
 window.SENTENCES = [
-  ["I'll be there in 30 minutes.", '30분 뒤에 도착합니다.', '손님에게 도착 시간을 알릴 때', 'work', 'be there=그곳에 가다 · in 30 minutes=30분 뒤에'],
+  ["I'll be there in thirty minutes.", '30분 뒤에 도착합니다.', '손님에게 도착 시간을 알릴 때', 'work', 'be there=그곳에 가다 · in thirty minutes=30분 뒤에 · thirty=30'],
   ['Nice to meet you.', '만나서 반갑습니다.', '처음 만난 사람에게', 'basic', 'meet=만나다'],
   ['Can I get a coffee, please?', '커피 한 잔 주세요.', '카페에서 주문할 때', 'food', 'get=받다 · please=부탁해요'],
   ['Could you show me the window?', '그 창문을 보여 주시겠어요?', '시공할 곳을 확인할 때', 'work', 'show=보여 주다 · window=창문'],
@@ -19,7 +19,7 @@ window.SENTENCES = [
   ['Could we have the bill, please?', '계산서 주시겠어요?', '식당에서 계산할 때', 'food', 'bill=계산서'],
   ["I'll call you back later.", '나중에 다시 전화드릴게요.', '지금 통화하기 어려울 때', 'phone', 'call back=다시 전화하다 · later=나중에'],
   ['Is it far from here?', '여기서 멀어요?', '거리를 물을 때', 'way', 'far=먼 · from here=여기서'],
-  ['The total comes to 150,000 won.', '모두 15만 원입니다.', '금액을 알려 줄 때', 'work', 'total=합계 · come to=(금액이) ~가 되다'],
+  ['The total comes to one hundred fifty thousand won.', '모두 15만 원입니다.', '금액을 알려 줄 때', 'work', 'total=합계 · come to=(금액이) ~가 되다 · one hundred fifty thousand=150,000(15만)'],
   ["Sorry, I don't understand.", '죄송해요, 이해를 못 했어요.', '말을 못 알아들었을 때', 'basic', 'understand=이해하다'],
   ['Do you have this in a larger size?', '이거 더 큰 사이즈 있어요?', '옷·신발을 살 때', 'shop', 'larger=더 큰'],
   ['What time does the bus leave?', '버스 몇 시에 출발해요?', '버스 시간을 물을 때', 'travel', 'leave=떠나다, 출발하다'],
