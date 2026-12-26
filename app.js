@@ -1,5 +1,5 @@
 // 하루 영어 한 문장 — 하루에 새 문장 하나, 듣기·따라 말하기·퀴즈. 기록은 이 폰(localStorage)에만 저장.
-const APP_VERSION = '1.1.3';
+const APP_VERSION = '1.1.4';
 const KEY = 'eng1-state';
 const N = SENTENCES.length;
 const $ = (s, r = document) => r.querySelector(s);
